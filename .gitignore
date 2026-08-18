@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+results/*.json
+results/*.png
+data/*.csv
+data/*.txt.gz
+.venv/

@@ -1,0 +1,3 @@
+source: SNAP soc-Pokec (https://snap.stanford.edu/data/soc-pokec-relationships.html)
+nodes: 80146
+edges: 150000

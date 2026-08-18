@@ -58,8 +58,13 @@ def main():
 
     os.makedirs(RESULTS_DIR, exist_ok=True)
     out_path = os.path.join(RESULTS_DIR, "results.json")
+    existing = {}
+    if os.path.exists(out_path):
+        with open(out_path) as f:
+            existing = json.load(f)
+    existing.update(all_results)
     with open(out_path, "w") as f:
-        json.dump(all_results, f, indent=2, default=str)
+        json.dump(existing, f, indent=2, default=str)
     print(f"\nWrote {out_path}")
 
 

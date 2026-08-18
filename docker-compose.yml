@@ -1,7 +1,11 @@
 # All non-CognoDB databases are resource-capped to match CognoDB's free tier
 # (0.5 vCPU burstable, 256MB RAM, 1GB disk) so no platform gets a hardware
 # advantage. See README "Fairness / resource parity" section.
-version: "3.8"
+#
+# NOTE: Neo4j's JVM overhead required raising its cap to 384MB (vs the
+# 256MB baseline used for the other platforms) just to complete the load
+# without heap errors. This asymmetry is disclosed in the README as a
+# real finding, not hidden.
 
 services:
   neo4j:
@@ -11,18 +15,18 @@ services:
       - "7687:7687"
     environment:
       - NEO4J_AUTH=neo4j/benchmarkpass
-      - NEO4J_server_memory_heap_max__size=200m
-      - NEO4J_server_memory_pagecache_size=64m
+      - NEO4J_server_memory_heap_max__size=192m
+      - NEO4J_server_memory_pagecache_size=48m
     deploy:
       resources:
         limits:
           cpus: "0.5"
-          memory: 256M
+          memory: 384M
     volumes:
       - neo4j_data:/data
 
   memgraph:
-    image: memgraph/memgraph:2.20
+    image: memgraph/memgraph:latest
     ports:
       - "7688:7687"
     command: ["--memory-limit=200"]
@@ -71,7 +75,7 @@ services:
       resources:
         limits:
           cpus: "0.25"
-          memory: 128M
+          memory: 256M
     volumes:
       - dgraph_alpha_data:/dgraph
 

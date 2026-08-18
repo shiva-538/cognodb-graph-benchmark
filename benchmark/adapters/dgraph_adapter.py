@@ -28,7 +28,7 @@ class DgraphAdapter(BaseAdapter):
         self.create_indexes()
 
     def create_indexes(self):
-        schema = "gid: string @index(exact) . follows: [uid] @reverse ."
+        schema = "gid: string @index(exact) .\nfollows: [uid] @reverse .\n"
         self.client.alter(pydgraph.Operation(schema=schema))
         self.indexed_properties = ["gid (exact)"]
 
@@ -51,24 +51,30 @@ class DgraphAdapter(BaseAdapter):
         res = json.loads(self.client.txn(read_only=True).query(query).json)
         return res["q"][0]["uid"] if res["q"] else None
 
-    def load_edges(self, edges, batch_size=500):
+    def _bulk_uid_map(self, gids, chunk_size=1000):
+        uid_map = {}
+        gids = list(gids)
+        for i in range(0, len(gids), chunk_size):
+            chunk = gids[i:i + chunk_size]
+            gid_list = ", ".join(f'"{g}"' for g in chunk)
+            query = f'{{ q(func: eq(gid, {gid_list})) {{ uid gid }} }}'
+            res = json.loads(self.client.txn(read_only=True).query(query).json)
+            for row in res.get("q", []):
+                uid_map[row["gid"]] = row["uid"]
+        return uid_map
+
+    def load_edges(self, edges, batch_size=1000):
         t0 = time.perf_counter()
         edges = list(edges)
-        uid_cache = {}
-
-        def uid(gid):
-            if gid not in uid_cache:
-                u = self._uid_for(gid)
-                uid_cache[gid] = u
-            return uid_cache[gid]
-
+        all_gids = {g for pair in edges for g in pair}
+        uid_map = self._bulk_uid_map(all_gids)
         for i in range(0, len(edges), batch_size):
             batch = edges[i:i + batch_size]
             txn = self.client.txn()
             try:
                 mutation = []
                 for a, b in batch:
-                    ua, ub = uid(a), uid(b)
+                    ua, ub = uid_map.get(a), uid_map.get(b)
                     if ua and ub:
                         mutation.append({"uid": ua, "follows": [{"uid": ub}]})
                 if mutation:
@@ -100,7 +106,7 @@ class DgraphAdapter(BaseAdapter):
 
     def filtered_lookup(self, min_degree):
         query = f"""
-        {{ q(func: has(follows)) @filter(ge(count(follows), {min_degree})) (first: 100) {{ gid }} }}
+        {{ q(func: has(follows), first: 100) @filter(ge(count(follows), {min_degree})) {{ gid }} }}
         """
         res = json.loads(self.client.txn(read_only=True).query(query).json)
         return [n.get("gid") for n in res["q"]]
